@@ -110,6 +110,9 @@ export function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
+// ZIP dates start in 1980; 0 would read as month 0, day 0. Use 1980-01-01.
+const DOS_DATE = 0x0021;
+
 // A ZIP file with no compression (WebP and PNG are compressed already).
 export function makeZip(files) {
   const enc = new TextEncoder();
@@ -122,6 +125,7 @@ export function makeZip(files) {
     local.setUint32(0, 0x04034b50, true);
     local.setUint16(4, 20, true);
     local.setUint16(8, 0, true); // stored
+    local.setUint16(12, DOS_DATE, true);
     local.setUint32(14, crc, true);
     local.setUint32(18, size, true);
     local.setUint32(22, size, true);
@@ -131,6 +135,7 @@ export function makeZip(files) {
     cen.setUint32(0, 0x02014b50, true);
     cen.setUint16(4, 20, true);
     cen.setUint16(6, 20, true);
+    cen.setUint16(14, DOS_DATE, true);
     cen.setUint32(16, crc, true);
     cen.setUint32(20, size, true);
     cen.setUint32(24, size, true);
@@ -159,4 +164,26 @@ export function packProblems(count) {
   if (count < MIN_PACK) return `WhatsApp needs at least ${MIN_PACK} stickers in a pack. Add ${MIN_PACK - count} more.`;
   if (count > MAX_PACK) return `WhatsApp allows at most ${MAX_PACK} stickers in a pack. Remove ${count - MAX_PACK}.`;
   return '';
+}
+
+// Splits text into lines no wider than max. `width(text)` measures a string.
+// A single word wider than max is cut by characters, so a long string cannot run off the sticker.
+export function wrapText(width, text, max) {
+  const lines = [];
+  for (const para of String(text).split('\n')) {
+    let line = '';
+    for (let word of para.split(/\s+/).filter(Boolean)) {
+      while (width(word) > max && word.length > 1) {
+        let n = word.length - 1;
+        while (n > 1 && width(word.slice(0, n)) > max) n--;
+        if (line) { lines.push(line); line = ''; }
+        lines.push(word.slice(0, n));
+        word = word.slice(n);
+      }
+      const next = line ? `${line} ${word}` : word;
+      if (line && width(next) > max) { lines.push(line); line = word; } else line = next;
+    }
+    lines.push(line);
+  }
+  return lines;
 }

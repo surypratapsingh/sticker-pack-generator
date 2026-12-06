@@ -1,4 +1,4 @@
-import { SIZE, TRAY, MAX_BYTES, MAX_PACK, fitRect, removeBackground, addOutline, makeZip, slug, packProblems } from './sticker.js';
+import { SIZE, TRAY, MAX_BYTES, MAX_PACK, fitRect, removeBackground, addOutline, makeZip, slug, packProblems, wrapText } from './sticker.js';
 
 const $ = (s) => document.querySelector(s);
 const grid = $('#grid');
@@ -10,19 +10,6 @@ const isDark = (hex) => {
   return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 140;
 };
 
-function wrap(ctx, text, max) {
-  const lines = [];
-  for (const para of text.split('\n')) {
-    let line = '';
-    for (const word of para.split(/\s+/).filter(Boolean)) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && ctx.measureText(next).width > max) { lines.push(line); line = word; } else line = next;
-    }
-    lines.push(line);
-  }
-  return lines;
-}
-
 function drawCaption(ctx, s) {
   const text = s.caption.trim();
   const max = SIZE - 48;
@@ -30,7 +17,7 @@ function drawCaption(ctx, s) {
   let size = s.img ? 64 : 104, lines;
   for (; size > 24; size -= 4) {
     ctx.font = `800 ${size}px system-ui, "Segoe UI", Roboto, sans-serif`;
-    lines = wrap(ctx, text, max);
+    lines = wrapText((t) => ctx.measureText(t).width, text, max);
     if (lines.length * size * 1.15 <= room && lines.every((l) => ctx.measureText(l).width <= max)) break;
   }
   const lh = size * 1.15, block = lines.length * lh;

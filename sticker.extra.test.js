@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  fitRect, borderColour, removeBackground, addOutline, crc32, makeZip, slug, packProblems,
+  fitRect, borderColour, removeBackground, addOutline, crc32, makeZip, slug, packProblems, wrapText,
 } from './sticker.js';
 
 describe('fitRect', () => {
@@ -188,5 +188,22 @@ describe('empty and very long input (R9 item 14)', () => {
   it('a very tall image stays inside the square', () => {
     const r = fitRect(1, 100000);
     assert.ok(r.h <= 512 && r.y >= 0 && r.y + r.h <= 512 && r.w >= 1);
+  });
+});
+
+describe('R43 health fixes', () => {
+  it('ZIP dates are a real date (1980-01-01), not month 0 day 0', () => {
+    const zip = makeZip([{ name: 'a.webp', data: new Uint8Array([1]) }]);
+    const v = new DataView(zip.buffer);
+    assert.equal(v.getUint16(12, true) & 0x1ff, 0x21); // month 1, day 1 in the local header
+    const cen = v.getUint32(zip.length - 22 + 16, true);
+    assert.equal(v.getUint16(cen + 14, true) & 0x1ff, 0x21); // same in the central header
+  });
+  it('wrapText cuts a word wider than the line instead of overflowing', () => {
+    const width = (t) => t.length * 10;
+    const lines = wrapText(width, 'x'.repeat(25), 100);
+    assert.deepEqual(lines, ['x'.repeat(10), 'x'.repeat(10), 'x'.repeat(5)]);
+    assert.ok(wrapText(width, 'hello big wide world', 100).every((l) => width(l) <= 100));
+    assert.deepEqual(wrapText(width, 'a b', 100), ['a b']);
   });
 });
