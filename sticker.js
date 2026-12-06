@@ -187,3 +187,16 @@ export function wrapText(width, text, max) {
   }
   return lines;
 }
+
+export const QUALITIES = [0.92, 0.85, 0.75, 0.65, 0.5, 0.35];
+
+// Lowers quality until the blob fits under `max` bytes. `toBlob(q)` resolves a Blob-like { size, type }.
+// A non-WebP result (browser cannot encode WebP) is returned as is: quality does not change it.
+export async function encodeUnderLimit(toBlob, max = MAX_BYTES) {
+  let blob;
+  for (const q of QUALITIES) {
+    blob = await toBlob(q);
+    if (blob.type !== 'image/webp' || blob.size <= max) break;
+  }
+  return blob;
+}

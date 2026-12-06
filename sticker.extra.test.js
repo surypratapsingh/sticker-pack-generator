@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  fitRect, borderColour, removeBackground, addOutline, crc32, makeZip, slug, packProblems, wrapText,
+  fitRect, borderColour, removeBackground, addOutline, crc32, makeZip, slug, packProblems, wrapText, encodeUnderLimit, MAX_BYTES,
 } from './sticker.js';
 
 describe('fitRect', () => {
@@ -205,5 +205,25 @@ describe('R43 health fixes', () => {
     assert.deepEqual(lines, ['x'.repeat(10), 'x'.repeat(10), 'x'.repeat(5)]);
     assert.ok(wrapText(width, 'hello big wide world', 100).every((l) => width(l) <= 100));
     assert.deepEqual(wrapText(width, 'a b', 100), ['a b']);
+  });
+});
+
+describe('encodeUnderLimit (MAX_BYTES guard)', () => {
+  it('steps quality down until the file fits, and stops there', async () => {
+    const seen = [];
+    const toBlob = async (q) => { seen.push(q); return { type: 'image/webp', size: q > 0.7 ? MAX_BYTES + 1 : MAX_BYTES }; };
+    const blob = await encodeUnderLimit(toBlob);
+    assert.deepEqual(seen, [0.92, 0.85, 0.75, 0.65]);
+    assert.equal(blob.size, MAX_BYTES);
+  });
+  it('keeps the smallest try when nothing fits', async () => {
+    const seen = [];
+    await encodeUnderLimit(async (q) => { seen.push(q); return { type: 'image/webp', size: MAX_BYTES * 2 }; });
+    assert.equal(seen.length, 6);
+  });
+  it('does not retry a PNG fallback', async () => {
+    let n = 0;
+    await encodeUnderLimit(async () => { n++; return { type: 'image/png', size: MAX_BYTES * 3 }; });
+    assert.equal(n, 1);
   });
 });

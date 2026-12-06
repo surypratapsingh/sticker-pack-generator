@@ -1,4 +1,4 @@
-import { SIZE, TRAY, MAX_BYTES, MAX_PACK, fitRect, removeBackground, addOutline, makeZip, slug, packProblems, wrapText } from './sticker.js';
+import { SIZE, TRAY, MAX_BYTES, MAX_PACK, fitRect, removeBackground, addOutline, makeZip, slug, packProblems, wrapText, encodeUnderLimit } from './sticker.js';
 
 const $ = (s) => document.querySelector(s);
 const grid = $('#grid');
@@ -60,15 +60,7 @@ function render(s) {
   }, 300);
 }
 
-// Lowers WebP quality until the file fits under the WhatsApp limit.
-async function encode(canvas) {
-  let blob;
-  for (const q of [0.92, 0.85, 0.75, 0.65, 0.5, 0.35]) {
-    blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', q));
-    if (blob.type !== 'image/webp' || blob.size <= MAX_BYTES) break;
-  }
-  return blob;
-}
+const encode = (canvas) => encodeUnderLimit((q) => new Promise((r) => canvas.toBlob(r, 'image/webp', q)));
 
 function save(blob, name) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
